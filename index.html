@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="screen-orientation" content="landscape">
+<meta name="theme-color" content="#0b131b">
+<title>موسى تكنولوجي 3D - مدينة النهود</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; background: #0b131b; overflow: hidden;
+    font-family: 'Tahoma', 'Arial', sans-serif; color: #fff;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+    width: 100%; height: 100%;
+  }
+  #gameWrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  canvas { display: block; background: #1e272e; }
+  #scene3d { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; }
+  #c { display: none; }
+
+  #rotateNotice {
+    display: none; position: fixed; inset: 0; z-index: 9999;
+    background: rgba(8, 14, 22, 0.97); flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 20px;
+  }
+  #rotateNotice .phoneIcon { font-size: 56px; margin-bottom: 12px; animation: tiltPhone 1.6s infinite ease-in-out; }
+  @keyframes tiltPhone { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) {
+    #rotateNotice { display: flex; }
+  }
+
+  #qualityBadge { position: absolute; z-index: 5; top: 108px; left: 10px; padding: 5px 8px; border-radius: 8px; background: rgba(8,16,22,.75); font-size: 10px; color: #d9f1ff; pointer-events: none; }
+  #cameraBtn { position: absolute; z-index: 5; top: 44px; left: 10px; border: 1px solid #d6b84b; border-radius: 9px; padding: 6px 9px; background: rgba(12,18,25,.9); color: #fff; font-weight: bold; font-size: 11px; touch-action: manipulation; cursor: pointer; }
+  #qualityBtn { position: absolute; z-index: 5; top: 76px; left: 10px; border: 1px solid #74c8ff; border-radius: 9px; padding: 6px 9px; background: rgba(12,18,25,.9); color: #fff; font-size: 11px; touch-action: manipulation; cursor: pointer; }
+  #settingsBtn { position: absolute; z-index: 6; top: 134px; left: 10px; border: 1px solid #8ee0b0; border-radius: 9px; padding: 6px 9px; background: rgba(12,18,25,.92); color: #fff; font-size: 11px; cursor: pointer; }
+
+  #settingsPanel {
+    display: none; position: absolute; z-index: 25; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    width: min(320px, 86vw); padding: 16px; background: rgba(8,15,23,.97);
+    border: 1px solid #8ee0b0; border-radius: 15px; box-shadow: 0 8px 35px #000; text-align: center;
+  }
+  #settingsPanel button, #settingsPanel select { margin: 6px; padding: 8px 12px; border-radius: 8px; border: 1px solid #6cc6ee; background: #172b3a; color: white; font-size: 13px; }
+  #settingsPanel label { display: block; margin-top: 8px; color: #d9efff; font-size: 13px; }
+
+  #hud, #districtName, #minimapWrap, #mapHint, #waypointLabel, #weaponBox, #msg, #help, #actionPad { z-index: 3; }
+  #hud {
+    position: absolute; top: 8px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; pointer-events: none;
+    text-shadow: 0 1px 3px #000;
+  }
+  #hud .box { background: rgba(0,0,0,0.65); padding: 6px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; border: 1px solid rgba(255,255,255,0.12); }
+  #districtName {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.65); padding: 5px 18px; border-radius: 20px;
+    font-size: 13px; font-weight: bold; color: #ffcf3f; pointer-events: none; border: 1px solid rgba(255,207,63,0.3);
+  }
+  #minimapWrap {
+    position: absolute; top: 52px; right: 10px; width: 120px; height: 120px;
+    background: rgba(0,0,0,0.65); border: 2px solid rgba(255,255,255,0.35); border-radius: 10px; overflow: hidden;
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #mapHint { position: absolute; top: 175px; right: 10px; color: #ffe27a; font-size: 10px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #waypointLabel { position: absolute; top: 190px; right: 10px; background: rgba(0,0,0,.72); padding: 4px 8px; border-radius: 7px; font-size: 10px; }
+  #weaponBox { position: absolute; top: 216px; right: 10px; background: rgba(0,0,0,0.75); padding: 6px 10px; border-radius: 9px; font-size: 11px; text-align: center; cursor: pointer; border: 1px solid #72dfff; }
+  #gameTools { position: absolute; top: 248px; right: 10px; width: 185px; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  #gameTools button { min-height: 30px; background: linear-gradient(145deg,#1d3448,#0a1724); color: #fff; border: 1px solid #65cfff; border-radius: 9px; padding: 4px 6px; font-weight: bold; font-size: 10px; cursor: pointer; white-space: nowrap; }
+  #gameTools #vehicleSettingsBtn { grid-column: 1 / -1; display: none; }
+  #gameTools #vehicleSettingsBtn.visible { display: block; }
+
+  #msg {
+    position: absolute; top: 38%; left: 50%; transform: translate(-50%,-50%);
+    background: rgba(8, 15, 24, 0.85); border: 1px solid #ffcf3f; padding: 10px 20px; border-radius: 12px;
+    font-size: 17px; font-weight: bold; text-align: center; display: none; pointer-events: none; z-index: 15;
+  }
+  #help {
+    position: absolute; top: 48px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.88);
+    padding: 10px 14px; border-radius: 10px; font-size: 11px; line-height: 1.65;
+    display: none; width: min(380px, 60vw); z-index: 8; border: 1px solid #65cfff; text-align: center;
+  }
+  #startScreen {
+    position: absolute; inset: 0; background: radial-gradient(circle at center, #1b2c3b 0%, #090d12 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; z-index: 20; padding: 14px; box-sizing: border-box;
+  }
+  #startScreen h1 { font-size: 32px; margin: 0 0 6px; color: #ffcf3f; text-shadow: 0 0 14px #a86c00; }
+  #startScreen p { max-width: 580px; margin: 4px 0; color: #ddd; font-size: 13px; }
+  #startScreen button {
+    margin-top: 12px; padding: 11px 32px; font-size: 17px; border-radius: 12px;
+    border: none; background: #ffcf3f; color: #181818; font-weight: bold; cursor: pointer;
+    box-shadow: 0 4px 15px rgba(255,207,63,0.4);
+  }
+
+  #joystick {
+    position: absolute; z-index: 5; left: 14px; bottom: 14px; width: 132px; height: 132px; border-radius: 50%;
+    border: 2px solid rgba(220,240,255,.55); background: radial-gradient(circle,rgba(100,145,175,.28) 0%,rgba(20,38,54,.65) 72%);
+    box-shadow: inset 0 0 16px rgba(0,0,0,.5), 0 4px 12px rgba(0,0,0,.4); touch-action: none;
+  }
+  #joystick:before { content: ""; position: absolute; inset: 22%; border: 1px dashed rgba(220,240,255,.28); border-radius: 50%; }
+  #joyKnob {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.85); background: linear-gradient(145deg,rgba(230,245,255,.9),rgba(65,105,135,.9));
+    box-shadow: 0 4px 10px rgba(0,0,0,.55); pointer-events: none;
+  }
+  #joyCaption { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 9px; color: #eaf7ff; pointer-events: none; }
+
+  #actionPad { position: absolute; right: 12px; bottom: 10px; width: 154px; height: 170px; z-index: 5; pointer-events: none; }
+  #actionPad .ctrlBtn {
+    position: absolute; pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 15px; border: 2px solid rgba(255,255,255,0.55); color: #fff; font-weight: bold;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.45); transition: transform 0.06s; touch-action: none; box-sizing: border-box;
+  }
+  #actionPad .ctrlBtn.active { transform: scale(1.07); filter: brightness(1.25); border-color: #ffcf3f; }
+  .ctrlLabel { font-size: 9px; margin-top: 1px; }
+
+  #btnGas, #btnBrake { width: 68px; height: 48px; bottom: 118px; font-size: 16px; }
+  #btnGas { right: 0; background: linear-gradient(145deg,#239b55,#126b3a); border-color: #8cffad; }
+  #btnBrake { right: 78px; background: linear-gradient(145deg,#c84c43,#812a29); border-color: #ffaaa0; }
+  #btnDrift, #btnBomb { width: 68px; height: 48px; bottom: 62px; font-size: 16px; }
+  #btnDrift { right: 0; background: linear-gradient(145deg,#287d9d,#174b68); border-color: #82dfff; }
+  #btnBomb { right: 78px; background: linear-gradient(145deg,#bd7b32,#75431e); border-color: #ffd08a; }
+  #btnEnter, #btnShoot { width: 68px; height: 50px; bottom: 4px; font-size: 16px; }
+  #btnEnter { right: 78px; background: linear-gradient(145deg,#2685cf,#14528c); border-color: #8ac8ff; }
+  #btnShoot { right: 0; background: linear-gradient(145deg,#a42f3a,#6c1c2c); border-color: #ff9aa4; }
+
+  #gameWrap.onFoot #btnGas, #gameWrap.onFoot #btnBrake { display: none; }
+  #gameWrap.onFoot #actionPad { height: 118px; }
+
+  #vehicleSettingsModal { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72); padding: 10px; box-sizing: border-box; }
+  #vehicleSettingsModal.show { display: flex; }
+  #vehicleSettingsCard { width: min(420px, 90vw); max-height: 90vh; overflow: auto; background: linear-gradient(150deg,#172b3a,#08131d); border: 2px solid #69cfff; border-radius: 16px; padding: 14px; text-align: center; }
+  #vehicleSettingsCard h2 { margin: 2px 0 6px; font-size: 18px; color: #ffe08a; }
+  #vehicleSettingsCard p { margin: 4px 0 10px; color: #d4e8f5; font-size: 12px; }
+  .tuneChoices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+  .tuneChoices button, .tuneClose { border: 1px solid #78c9ee; border-radius: 10px; padding: 8px; background: #19364a; color: #fff; font-weight: bold; font-size: 12px; cursor: pointer; }
+  .tuneChoices button.active { background: #8a6420; border-color: #ffe08a; }
+  .paintChoices { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .paintChoices button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+  .tuneClose { width: 100%; margin-top: 6px; background: #5b2630; }
+</style>
+</head>
+<body>
+
+<div id="rotateNotice">
+  <div class="phoneIcon">📱</div>
+  <h2 style="color:#ffcf3f;margin:0 0 8px;">الرجاء تدوير الهاتف للوضع الأفقي</h2>
+  <p style="color:#d9efff;font-size:14px;max-width:300px;">تم تصميم مدينة النهود 3D للعب بالعرض (Landscape) لتوفير رؤية أوسع وتحكم أفضل.</p>
+</div>
+
+<div id="gameWrap">
+  <canvas id="c"></canvas>
+  <canvas id="scene3d" aria-label="مشهد مدينة النهود ثلاثي الأبعاد"></canvas>
+
+  <button id="cameraBtn" type="button">🎥 المنظور: خلف المركبة</button>
+  <button id="qualityBtn" type="button">🎨 الجودة: عالية</button>
+  <button id="settingsBtn" type="button">⚙️ إعدادات الجرافيكس</button>
+  <div id="qualityBadge">✨ مدينة النهود 3D · أجواء سودانية وموية مكشحة</div>
+
+  <div id="settingsPanel">
+    <h3 style="margin-top:0;color:#ffcf3f;">⚙️ إعدادات الرسوم 3D</h3>
+    <label>دقة العرض (Resolution)</label>
+    <select id="resolutionSelect">
+      <option value="720">720p (خفيف وسريع)</option>
+      <option value="1080" selected>1080p (متوازن HD)</option>
+      <option value="1440">1440p (عالي الدقة)</option>
+      <option value="1720">1720p (فائق الدقة)</option>
+    </select>
+    <label>تفاصيل المجسمات والإضاءة</label>
+    <select id="detailSelect">
+      <option value="0">متوازنة</option>
+      <option value="1" selected>عالية</option>
+      <option value="2">فائقة</option>
+    </select>
+    <br>
+    <button id="applySettings">تطبيق</button>
+    <button id="closeSettings">إغلاق</button>
+  </div>
+
+  <div id="hud">
+    <div class="box" id="statusBox">🧍 خارج المركبة</div>
+    <div class="box">❤️ <span id="hp">100</span> &nbsp; 💰 <span id="score">0</span><br>💣 <span id="bombCount">0</span> · ⚡ <span id="powerState">عادي</span></div>
+  </div>
+  <div id="districtName">مدينة النهود - وسط السوق</div>
+  <div id="minimapWrap"><canvas id="minimap" width="160" height="160"></canvas></div>
+  <div id="mapHint">اضغط الخريطة لتحديد وجهتك</div>
+  <div id="waypointLabel">📍 لا توجد وجهة</div>
+  <div id="weaponBox" title="اضغط لفتح متجر الأسلحة">⚡ قاذف الطاقة · اضغط للتبديل</div>
+  <div id="gameTools">
+    <button id="weaponShopBtn">🛒 محل السلاح</button>
+    <button id="cheatBtn">🔑 الشفرات</button>
+    <button id="vehicleSettingsBtn">⚙️ إعدادات المركبة</button>
+  </div>
+
+  <div id="vehicleSettingsModal">
+    <div id="vehicleSettingsCard">
+      <h2 id="vehicleSettingsTitle">إعدادات المركبة</h2>
+      <p>الإعدادات دي للمركبة الحالية فقط.</p>
+      <div class="tuneChoices">
+        <button data-tune="comfort">🌿 مريح<br><small>تحكم هادئ</small></button>
+        <button data-tune="balanced" class="active">⚖️ متوازن<br><small>استخدام يومي</small></button>
+        <button data-tune="sport">🏁 رياضي<br><small>سرعة وتسارع</small></button>
+        <button data-tune="offroad">⛰️ طرق وعرة<br><small>ثبات أعلى</small></button>
+      </div>
+      <p>لون المركبة</p>
+      <div class="paintChoices">
+        <button data-paint="#e53935" style="background:#e53935"></button>
+        <button data-paint="#f5f6fa" style="background:#f5f6fa"></button>
+        <button data-paint="#fbc531" style="background:#fbc531"></button>
+        <button data-paint="#182b45" style="background:#182b45"></button>
+        <button data-paint="#1e272e" style="background:#1e272e"></button>
+        <button data-paint="#44bd32" style="background:#44bd32"></button>
+      </div>
+      <button class="tuneClose" id="closeVehicleSettings">متابعة القيادة</button>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+  <div id="help">
+    🌾 مرحباً بك في <b>مدينة النهود</b> — الموية مكشحة في الأرض والنسوان بكنسن قدام البيوت!<br>
+    🛺 اركب الركشة، الأمجاد، الكوستر، الدفار، أو البوكسي ولف في المدينة.
+  </div>
+
+  <div id="joystick" aria-label="عصا التحكم الافتراضية"><div id="joyKnob"></div><div id="joyCaption">توجيه</div></div>
+  <div id="actionPad">
+    <div class="ctrlBtn" id="btnGas">▲<span class="ctrlLabel">بنزين</span></div>
+    <div class="ctrlBtn" id="btnBrake">▼<span class="ctrlLabel">فرامل</span></div>
+    <div class="ctrlBtn" id="btnDrift">🌀<span class="ctrlLabel">درفت</span></div>
+    <div class="ctrlBtn" id="btnBomb">💣<span class="ctrlLabel">قنبلة ×0</span></div>
+    <div class="ctrlBtn" id="btnEnter">🚪<span class="ctrlLabel">دخول/خروج</span></div>
+    <div class="ctrlBtn" id="btnShoot">⚡<span class="ctrlLabel">طاقة</span></div>
+  </div>
+
+  <div id="startScreen">
+    <h1>موسى تكنولوجي 3D — النهود</h1>
+    <p>اللعبة تبدأ من <b>مدينة النهود</b> بالكامل — أجواء سودانية، موية مكشحة في الأرض، نسوان بكنسن قدام البيوت، ومركبات سودانية متنوعة!</p>
+    <p style="color:#ffcf3f; font-size:12px;">مُحسّنة للوضع الأفقي وأداء سريع على الهواتف.</p>
+    <button id="startBtn">ابدأ في مدينة النهود</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const mini = document.getElementById('minimap');
+const mctx = mini.getContext('2d');
+
+mini.addEventListener('pointerdown', ev => {
+  const r = mini.getBoundingClientRect();
+  const mx = (ev.clientX - r.left) / r.width;
+  const my = (ev.clientY - r.top) / r.height;
+  waypoint = { x: mx * WORLD.w, y: my * WORLD.h };
+  document.getElementById('waypointLabel').textContent = '📍 وجهتك: ' + Math.round(waypoint.x) + ', ' + Math.round(waypoint.y);
+  showMsg('تم تحديد الوجهة على الخريطة');
+});
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  if (gl) {
+    const detailCaps = [0.85, 1.15, 1.5];
+    const maxDim = Math.max(window.innerWidth, window.innerHeight);
+    const scale = Math.min(window.devicePixelRatio || 1, detailCaps[qualityMode], targetResolution / Math.max(1, maxDim));
+    const w = Math.max(1, Math.floor(window.innerWidth * scale));
+    const h = Math.max(1, Math.floor(window.innerHeight * scale));
+    sceneCanvas.width = w;
+    sceneCanvas.height = h;
+    gl.viewport(0, 0, w, h);
+  }
+}
+window.addEventListener('resize', resize);
+
+// ================= WORLD & AL-NUHUD =================
+const WORLD = { w: 16000, h: 16000, block: 560, road: 190 };
+const MEGA = 2000;
+const camera = { x: 0, y: 0 };
+
+// جعل البداية على تقاطع طريق واضح في قلب مدينة النهود (البلوك رقم 14 في المنتصف)
+const NUHUD_START_X = WORLD.block * 14 + WORLD.road / 2;
+const NUHUD_START_Y = WORLD.block * 14 + WORLD.road / 2;
+
+function districtAt(x, y) {
+  const gx = Math.floor(((x % WORLD.w) + WORLD.w) % WORLD.w / MEGA);
+  const gy = Math.floor(((y % WORLD.h) + WORLD.h) % WORLD.h / MEGA);
+  if (gx === 3 && gy === 0) return 'airport';
+  if (gx === 0 && gy === 3) return 'military';
+  if (gx === 4 && gy === 4) return 'nuhud_center';
+  if (Math.abs(x - NUHUD_START_X) < 1600 && Math.abs(y - NUHUD_START_Y) < 1600) return 'nuhud_center';
+  if (gx === 1 && gy === 1) return 'downtown';
+  if ((gx + gy) % 3 === 0) return 'industrial';
+  return 'nuhud_quarters';
+}
+
+const DISTRICT_NAMES = {
+  nuhud_center: 'النهود - وسط السوق والحي',
+  nuhud_quarters: 'مدينة النهود - أحياء الحلة',
+  downtown: 'داون تاون',
+  industrial: 'المنطقة الصناعية',
+  airport: 'المطار',
+  military: 'القاعدة العسكرية'
+};
+
+// ألوان مستوحاة من الطين والبيوت والأحواش السودانية في النهود
+const DISTRICT_COLORS = {
+  nuhud_center: ['#c49a6c', '#b88b5a', '#d1aa7c'],
+  nuhud_quarters: ['#b98d5d', '#a97d4e', '#c9a072'],
+  downtown: ['#6c7a89', '#7f8c8d', '#5d6d7e'],
+  industrial: ['#8d6e63', '#795548', '#a1887f'],
+  airport: ['#546e7a', '#607d8b'],
+  military: ['#556b2f', '#6b8e23']
+};
+
+function isOnRoad(x, y) {
+  const bx = ((x % WORLD.block) + WORLD.block) % WORLD.block;
+  const by = ((y % WORLD.block) + WORLD.block) % WORLD.block;
+  return bx < WORLD.road || by < WORLD.road;
+}
+function rand(a, b) { return a + Math.random() * (b - a); }
+function angDiff(target, cur) {
+  let d = target - cur;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+const buildings = [], runways = [], buildingMap = {}, waterPuddles = [], sweepingWomen = [];
+
+for (let bx = 0; bx < WORLD.w; bx += WORLD.block) {
+  for (let by = 0; by < WORLD.h; by += WORLD.block) {
+    const d = districtAt(bx + WORLD.block / 2, by + WORLD.block / 2);
+    if (d === 'airport') continue;
+    const pad = WORLD.road + 72;
+    let w = WORLD.block - pad - 110, h = WORLD.block - pad - 110;
+    if (w > 30 && h > 30) {
+      if (d === 'military' && Math.random() < 0.5) continue;
+      if (d === 'downtown') { w *= 0.9; h *= 0.9; }
+      const bObj = {
+        x: bx + pad, y: by + pad, w, h,
+        height: d === 'downtown' ? rand(65, 125) : (d === 'nuhud_center' || d === 'nuhud_quarters') ? rand(22, 42) : rand(28, 60),
+        color: DISTRICT_COLORS[d][Math.floor(Math.random() * DISTRICT_COLORS[d].length)],
+        isSudanese: (d === 'nuhud_center' || d === 'nuhud_quarters')
+      };
+      buildings.push(bObj);
+      buildingMap[bx + '_' + by] = bObj;
+
+      // إضافة نسوان شايلات المقاشات وبكنسن قدام البيوت والأحواش
+      if (bObj.isSudanese && Math.random() < 0.72) {
+        const side = Math.floor(Math.random() * 4);
+        let wx = bObj.x + bObj.w / 2, wy = bObj.y - 22;
+        if (side === 1) { wx = bObj.x + bObj.w / 2; wy = bObj.y + bObj.h + 22; }
+        else if (side === 2) { wx = bObj.x - 22; wy = bObj.y + bObj.h / 2; }
+        else if (side === 3) { wx = bObj.x + bObj.w + 22; wy = bObj.y + bObj.h / 2; }
+
+        const tobeColors = [
+          [0.92, 0.24, 0.36], // توب أحمر/وردي
+          [0.18, 0.68, 0.45], // توب أخضر
+          [0.96, 0.72, 0.14], // توب أصفر/ذهبي
+          [0.24, 0.52, 0.88], // توب أزرق
+          [0.68, 0.28, 0.78]  // توب بنفسجي
+        ];
+        sweepingWomen.push({
+          baseX: wx, baseY: wy, x: wx, y: wy,
+          axis: (side === 0 || side === 1) ? 'x' : 'y',
+          phase: rand(0, Math.PI * 2),
+          color: tobeColors[Math.floor(Math.random() * tobeColors.length)]
+    
